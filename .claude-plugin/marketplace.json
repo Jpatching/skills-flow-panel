@@ -1,0 +1,14 @@
+{
+  "name": "skills-flow-panel",
+  "description": "A panel for people who use Matt Pocock's skills in Claude Code. Unofficial.",
+  "owner": {
+    "name": "Jpatching"
+  },
+  "plugins": [
+    {
+      "name": "skills-flow-panel",
+      "source": "./",
+      "description": "Shows where you are in Matt Pocock's skills flow, and the next best skill. An unofficial add-on for mattpocock/skills."
+    }
+  ]
+}

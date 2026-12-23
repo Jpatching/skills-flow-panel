@@ -1,0 +1,33 @@
+# Skills Flow Panel
+
+**See where you are in [Matt Pocock's skills](https://github.com/mattpocock/skills) flow, and what to run next.**
+
+An add-on that builds on Matt's skills for Claude Code. All credit for the skills and the flow goes to Matt.
+*Unofficial: not affiliated with or endorsed by Matt Pocock.*
+
+![A cleared chat, then /flow shows the current step, Next fills the prompt, and the panel follows along to Review](docs/demo.gif)
+
+```
+/plugin install skills-flow-panel --marketplace Jpatching/skills-flow-panel
+```
+
+You also need [Matt's skills](https://github.com/mattpocock/skills#installation-30-second-setup). Then type `/flow`.
+
+## What it does
+
+- **Shows your place.** Each step lights up when its skill starts, whether you type it or Claude calls it.
+- **Remembers it.** Your place is kept per branch, so it survives `/clear` and new chats.
+- **Suggests the next skill.** Click Next and the command is in your prompt. Nothing runs until you press Enter.
+
+`✓` the skill was started · `●` you are here · `–` skipped · `○` still to come. Wrong step? Click the right one.
+
+## What it reads
+
+Your installed copy of Matt's `ask-matt` skill, for the order of the steps, and git, for the branch. It sends nothing anywhere.
+
+## Tested on
+
+Claude Code 2.1.357 in a Windows terminal, so far. It should work on Mac and Linux: please
+[say so](https://github.com/Jpatching/skills-flow-panel/issues) if it doesn't.
+
+MIT © Jpatching
