@@ -59,10 +59,12 @@ const world = (on: On, { askMatt = ASK_MATT, branch = 'my-branch', stored = {}, 
     if (e.path.endsWith('installed_plugins.json')) {
       return { value: JSON.stringify({ plugins: { 'mattpocock-skills@mattpocock': [{ installPath: 'C:\\matt\\9.9' }] } }) }
     }
-    if (askMatt !== null && e.path.replaceAll('\\', '/') === 'C:/matt/9.9/skills/engineering/ask-matt/SKILL.md') {
+    // Only Windows takes C:\ as a full path: elsewhere the engine puts the working folder in front, so match the end.
+    const path = e.path.replaceAll('\\', '/')
+    if (askMatt !== null && path.endsWith('C:/matt/9.9/skills/engineering/ask-matt/SKILL.md')) {
       return { value: askMatt }
     }
-    if (copiedTo && e.path.replaceAll('\\', '/') === `${copiedTo}/ask-matt/SKILL.md`) {
+    if (copiedTo && path.endsWith(`${copiedTo}/ask-matt/SKILL.md`)) {
       return { value: ASK_MATT }
     }
     throw new Error(`no such file: ${e.path}`)
