@@ -17,13 +17,20 @@ You also need [Matt's skills](https://github.com/mattpocock/skills#installation-
 
 - **Shows your place.** Each step lights up when its skill starts, whether you type it or Claude calls it.
 - **Remembers it.** Your place is kept per branch, so it survives `/clear` and new chats.
+- **Answers in text too.** Where nothing can draw a panel, as in some cloud sessions, `/flow` replies with the same steps in words.
 - **Suggests the next skill.** Click Next and the command is in your prompt. Nothing runs until you press Enter.
 
 `✓` the skill was started · `●` you are here · `–` skipped · `○` still to come. Wrong step? Click the right one.
 
 ## What it reads
 
-Your installed copy of Matt's `ask-matt` skill, for the order of the steps, and git, for the branch. It sends nothing anywhere.
+Your installed copy of Matt's `ask-matt` skill, for the order of the steps, and git, for the branch. In a cloud session it also
+reads your plugins' names, to find Matt's. It sends nothing anywhere.
+
+## In cloud sessions
+
+Add the panel and Matt's skills at [claude.ai/customize/plugins](https://claude.ai/customize/plugins), then start a new session.
+Your place is kept on that session's machine, so a new cloud session starts from the beginning. Click the step you're on, or just run the next skill.
 
 ## Tested on
 
