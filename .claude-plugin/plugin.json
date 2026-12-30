@@ -1,7 +1,7 @@
 {
   "name": "skills-flow-panel",
   "displayName": "Skills Flow Panel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shows where you are in Matt Pocock's skills flow, and the next best skill. An unofficial add-on for mattpocock/skills.",
   "author": {
     "name": "Jpatching"

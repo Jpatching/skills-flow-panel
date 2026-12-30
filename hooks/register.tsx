@@ -23,22 +23,41 @@ const LOOKS: Record<StepState, { icon: string; color: string }> = {
   later: { icon: '○', color: LATER },
 }
 
+const CANT_READ = "Can't read Matt's flow. It comes from the ask-matt skill in mattpocock/skills: is that installed?"
+
 const NO_FLOW: Flow = { steps: [], prefix: '' }
 const EMPTY: Panel = { isLoaded: false, branch: '', flow: NO_FLOW, run: NEW_RUN }
 const panel = atom({ plugin: 'skills-flow-panel', key: 'panel' } as const, EMPTY, { shape: 'panel-3' })
 
-async function readPluginFolder($: EngineInterface, config: string): Promise<string | undefined> {
+async function readInstalledFolder($: EngineInterface, config: string): Promise<string | undefined> {
   const { plugins } = JSON.parse(await $.fs.read(`${config}/plugins/installed_plugins.json`))
   const key = Object.keys(plugins).find(name => name.startsWith('mattpocock-skills@'))
 
   return key && `${plugins[key][0].installPath}/skills/engineering`
 }
 
+/** Cloud sessions keep no list of installed plugins: each one is a folder under synced/<account>, named by an id. */
+async function readSyncedFolder($: EngineInterface, config: string): Promise<string | undefined> {
+  const subfolders = async (folder: string) =>
+    (await $.fs.list(folder).catch(() => [])).filter(({ kind }) => kind === 'dir').map(({ name }) => `${folder}/${name}`)
+
+  for (const account of await subfolders(`${config}/plugins/synced`)) {
+    for (const plugin of await subfolders(account)) {
+      const manifest = await $.fs.read(`${plugin}/.claude-plugin/plugin.json`).catch(() => '')
+      if (/"name"\s*:\s*"mattpocock-skills"/.test(manifest)) {
+        return `${plugin}/skills/engineering`
+      }
+    }
+  }
+
+  return undefined
+}
+
 /** Matt's flow as installed, so an update to it carries through: the plugin first, then skills copied into a folder. */
 async function readFlow($: EngineInterface): Promise<Flow> {
   const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
   const config = (await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${home}/.claude`
-  const plugin = await readPluginFolder($, config).catch(() => undefined)
+  const plugin = (await readInstalledFolder($, config).catch(() => undefined)) ?? (await readSyncedFolder($, config))
   const places = [
     // The plugin's full names: a bare /code-review is Claude Code's own command, not Matt's.
     ...(plugin ? [{ folder: plugin, prefix: 'mattpocock-skills:' }] : []),
@@ -89,6 +108,29 @@ async function fillPrompt($: EngineInterface, { steps, prefix }: Flow, skill: st
   }
 }
 
+/** One step as the panel and the text both show it. */
+const stepLine = (run: Run, steps: Step[], step: Step) => {
+  const state = stepState(run, steps, step)
+
+  return `${LOOKS[state].icon} ${step.label}${state === 'here' ? `: ${step.why}` : ''}`
+}
+
+/** The panel in words, for where nothing draws it. There is no button to press, so each command is given in full. */
+const describe = ({ branch, flow: { steps, prefix }, run }: Panel): string => {
+  if (steps.length === 0) {
+    return CANT_READ
+  }
+
+  return [
+    branch ? `${TITLE} · ${branch}` : TITLE,
+    '',
+    ...steps.map(step => stepLine(run, steps, step)),
+    '',
+    ...(run.sideTrip ? [`↪ Side trip: /${run.sideTrip}`] : []),
+    ...nextSkills(run, steps).map(({ skill, label }) => label.replace(`/${skill}`, `/${prefix}${skill}`)),
+  ].join('\n')
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
@@ -109,9 +151,9 @@ export const register: Register = on => {
 
   on('command.run', { command: 'flow' }, async $ => {
     await refresh($)
-    await $.ui.open({ id: PANE, title: TITLE })
+    const { isPlaced } = await $.ui.open({ id: PANE, title: TITLE })
 
-    return { text: 'Flow panel opened.' }
+    return { text: isPlaced ? 'Flow panel opened.' : describe(await read($, panel)) }
   })
 
   // Fires for a skill the person types and for one Claude calls.
@@ -136,12 +178,12 @@ export const register: Register = on => {
 
     const drawStep = (step: Step) => {
       const state = stepState(run, steps, step)
-      const { icon, color } = LOOKS[state]
+      const { color } = LOOKS[state]
 
       return (
         <Button key={`step-${step.skill}`} plain onPress={() => follow($, now => moveTo(now, step.skill))}>
           <Text color={color} bold={state === 'here'} wrap="truncate-end">
-            {`  ${icon} ${step.label}${state === 'here' ? `: ${step.why}` : ''}`}
+            {`  ${stepLine(run, steps, step)}`}
           </Text>
         </Button>
       )
@@ -176,11 +218,11 @@ export const register: Register = on => {
         ))}
         {run.sideTrip && <Text color={NEXT}>{`↪ Side trip: /${run.sideTrip}`}</Text>}
         {steps.length === 0 && (
-          <Text color={HERE}>{"Can't read Matt's flow. It comes from the ask-matt skill in mattpocock/skills: is that installed?"}</Text>
+          <Text color={HERE}>{CANT_READ}</Text>
         )}
         {steps.length > 0 && (
           <Box flexDirection="column" marginTop={1}>
-            {STAGES.map(drawStage)}
+            {STAGES.filter(stage => steps.some(step => step.stage === stage)).map(drawStage)}
           </Box>
         )}
       </Box>

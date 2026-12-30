@@ -42,25 +42,38 @@ type World = {
   isRepo?: boolean
   /** Where `npx skills` has copied ask-matt, if anywhere. */
   copiedTo?: string
+  /** A cloud session: no list of installed plugins, only these folders under plugins/synced/account, by plugin name. */
+  synced?: Record<string, string>
+  /** Whether anything on screen draws the panel. */
+  isPlaced?: boolean
 }
 
 // Stands for the engine beneath the mod: the installed skill, git, the clock and the stored runs.
-const world = (on: On, { askMatt = ASK_MATT, branch = 'my-branch', stored = {}, isRepo = true, copiedTo }: World = {}) => {
+const world = (on: On, given: World = {}) => {
+  const { askMatt = ASK_MATT, branch = 'my-branch', stored = {}, isRepo = true, copiedTo, synced, isPlaced = true } = given
   // `createdAt` is when each branch was cut, in seconds, as git's reflog tells it.
   const now = { branch, createdAt: {} as Record<string, number>, clock: mock.clock(on, { now: START * 1000 }) }
   mock.env(on, { USERPROFILE: 'C:\\Users\\me' })
   mock.store(on, stored)
   on('command.register', () => ({ value: { command: 'flow' } }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.open', () => ({ value: isPlaced ? { isPlaced } : { isPlaced, reason: 'no-surface' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: 'C:\\code\\app' }))
   on('skill.prompt', (_, e) => ({ text: e.text }))
   on('fs.read', (_, e) => {
-    if (e.path.endsWith('installed_plugins.json')) {
+    if (e.path.endsWith('installed_plugins.json') && !synced) {
       return { value: JSON.stringify({ plugins: { 'mattpocock-skills@mattpocock': [{ installPath: 'C:\\matt\\9.9' }] } }) }
     }
     // Only Windows takes C:\ as a full path: elsewhere the engine puts the working folder in front, so match the end.
     const path = e.path.replaceAll('\\', '/')
+    const [, folder = '', file = ''] = /plugins\/synced\/account\/([^/]+)\/(.+)$/.exec(path) ?? []
+    const name = synced?.[folder]
+    if (name && file === '.claude-plugin/plugin.json') {
+      return { value: JSON.stringify({ name }) }
+    }
+    if (name === 'mattpocock-skills' && askMatt !== null && file === 'skills/engineering/ask-matt/SKILL.md') {
+      return { value: askMatt }
+    }
     if (askMatt !== null && path.endsWith('C:/matt/9.9/skills/engineering/ask-matt/SKILL.md')) {
       return { value: askMatt }
     }
@@ -68,6 +81,17 @@ const world = (on: On, { askMatt = ASK_MATT, branch = 'my-branch', stored = {}, 
       return { value: ASK_MATT }
     }
     throw new Error(`no such file: ${e.path}`)
+  })
+  on('fs.list', (_, e) => {
+    const entry = (name: string, kind: 'dir' | 'file') => ({ name, kind, size: 0, mtimeMs: 0, isLink: false })
+    const path = (e.path ?? '').replaceAll('\\', '/')
+    if (synced && path.endsWith('/plugins/synced')) {
+      return { value: [entry('.bucket-account', 'file'), entry('account', 'dir')] }
+    }
+    if (synced && path.endsWith('/plugins/synced/account')) {
+      return { value: [entry('manifest.json', 'file'), ...Object.keys(synced).map(name => entry(name, 'dir'))] }
+    }
+    throw new Error(`no such folder: ${e.path}`)
   })
   on('process.run', (_, e) => {
     const [, command = '', flag = ''] = e.argv
@@ -223,6 +247,35 @@ describe("reading Matt's flow", () => {
       expect(box.text).toBe('/to-tickets for reminders')
     })
   }
+
+  test('finds the plugin in a cloud session, and uses its full names', async ($, on) => {
+    world(on, { synced: { broken: '', other: 'another-plugin', '58da-2c13': 'mattpocock-skills' } })
+    const box = promptBox(on)
+    await start($)
+    const { ui, step } = await screen($)
+    await run($, 'mattpocock-skills:to-spec')
+    expect(await step('to-spec')).toBe('● Spec: what we agreed')
+
+    await ui.press({ key: 'next-to-tickets' })
+    expect(box.text).toBe('/mattpocock-skills:to-tickets ')
+  })
+
+  test("says so in a cloud session without Matt's plugin", async ($, on) => {
+    world(on, { synced: { other: 'another-plugin' } })
+    await start($)
+    const { ui } = await screen($)
+
+    expect(await ui.find({ type: 'Text', text: /Can't read Matt's flow/ })).toBeDefined()
+  })
+
+  test('a stage with no steps is left out', async ($, on) => {
+    world(on, { askMatt: ASK_MATT.replace(' **`/pr`** shapes the body.', '').replace('4. **`/retro`** closes the loop.\n', '') })
+    await start($)
+    const { ui } = await screen($)
+
+    expect(await ui.find({ type: 'Text', text: /BUILD/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /SHIP/ })).toBeUndefined()
+  })
 
   test('says so when the flow cannot be read', async ($, on) => {
     world(on, { askMatt: null })
@@ -414,5 +467,49 @@ describe('moving on', () => {
     await ui.press({ key: 'step-code-review' })
     await start($)
     expect(await step('code-review')).toBe('● Review: standards and spec')
+  })
+})
+
+describe('the /flow command', () => {
+  const flow = async ($: Engine) =>
+    (await $.command.run({ command: 'flow', args: '' } as Parameters<Engine['command']['run']>[0]))?.text
+
+  test('opens the panel', async ($, on) => {
+    world(on)
+    await start($)
+
+    expect(await flow($)).toBe('Flow panel opened.')
+  })
+
+  test('answers in text where no panel is drawn', async ($, on) => {
+    world(on, { isPlaced: false })
+    await start($)
+    await run($, 'grill-with-docs')
+    await run($, 'to-tickets')
+    await run($, 'prototype')
+
+    expect(await flow($)).toBe(
+      [
+        "Matt's flow · my-branch",
+        '',
+        '✓ Grill',
+        '– Spec',
+        '● Tickets: small jobs',
+        '○ Implement',
+        '○ Review',
+        '○ PR',
+        '○ Retro',
+        '',
+        '↪ Side trip: /prototype',
+        'Next: /mattpocock-skills:implement',
+      ].join('\n'),
+    )
+  })
+
+  test('says in text that the flow cannot be read', async ($, on) => {
+    world(on, { isPlaced: false, askMatt: null })
+    await start($)
+
+    expect(await flow($)).toMatch(/Can't read Matt's flow/)
   })
 })
