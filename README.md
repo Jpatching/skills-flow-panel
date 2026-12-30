@@ -32,9 +32,12 @@ reads your plugins' names, to find Matt's. It sends nothing anywhere.
 Add the panel and Matt's skills at [claude.ai/customize/plugins](https://claude.ai/customize/plugins), then start a new session.
 Your place is kept on that session's machine, so a new cloud session starts from the beginning. Click the step you're on, or just run the next skill.
 
-## Tested on
+## Tried it? Say how it went
 
-Claude Code 2.1.357 in a Windows terminal, so far. It should work on Mac and Linux: please
-[say so](https://github.com/Jpatching/skills-flow-panel/issues) if it doesn't.
+Automated tests pass on Windows, Mac and Linux. By hand, it has only been used in a Windows terminal so far, with Claude Code 2.1.357.
+
+**On Mac or Linux?** [Say how it looks](https://github.com/Jpatching/skills-flow-panel/issues/3). "It works" is just as useful as a bug.
+
+If it helps you keep your place, a star helps other people find it.
 
 MIT © Jpatching

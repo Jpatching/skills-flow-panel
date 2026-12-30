@@ -9,5 +9,6 @@
   "homepage": "https://github.com/Jpatching/skills-flow-panel",
   "repository": "https://github.com/Jpatching/skills-flow-panel",
   "license": "MIT",
+  "keywords": ["matt-pocock", "mattpocock-skills", "skills", "workflow", "panel", "agent-skills"],
   "types": "./types/index.d.ts"
 }
